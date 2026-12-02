@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import date
+import re
+from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 
@@ -14,6 +15,7 @@ from ingest.tests.conftest import product_entry, search_payload
 
 TARGET = StoreTarget(banner="nofrills", store_code="3131", label="No Frills - Vaughan")
 TODAY = date(2026, 9, 21)
+REPO = run.TARGETS_PATH.parents[1]
 
 
 class StubClient:
@@ -234,6 +236,51 @@ def test_a_store_failure_outranks_the_fallback_report(monkeypatch) -> None:
         run, "ingest_store", lambda client, target, *args: run.StoreOutcome(target, error="down")
     )
     assert run.main(["--fallback"]) == run.EXIT_FAILURE
+
+
+class TestAFallbackThatFiresAfterMidnight:
+    """GitHub fired 2026-12-01's fallback at 04:21 UTC on 12-02, before that day's
+    on-time start at 07:10. It ran the night hours early and reported a missed start
+    that had not happened (run 46809234454). A fallback is for the night before."""
+
+    LAST_NIGHT = date.today() - timedelta(days=1)
+
+    @staticmethod
+    def _at(monkeypatch, hour: int, minute: int, *, done: set[date]) -> list:
+        fetched = _nightly(monkeypatch, ran=False)
+        monkeypatch.setattr(run, "already_ran", lambda url, stores, day: day in done)
+        monkeypatch.setattr(
+            run, "utc_now", lambda: datetime.combine(date.today(), time(hour, minute), UTC)
+        )
+        return fetched
+
+    def test_last_nights_fallback_is_silent_when_last_night_ran(self, monkeypatch) -> None:
+        fetched = self._at(monkeypatch, 4, 21, done={self.LAST_NIGHT})
+        assert run.main(["--fallback"]) == 0
+        assert fetched == []
+
+    def test_last_nights_fallback_still_runs_a_missed_night(self, monkeypatch) -> None:
+        fetched = self._at(monkeypatch, 4, 21, done=set())
+        assert run.main(["--fallback"]) == run.EXIT_FALLBACK_RAN
+        assert fetched == [TARGET]
+
+    def test_after_the_on_time_start_a_missing_night_is_a_real_miss(self, monkeypatch) -> None:
+        fetched = self._at(monkeypatch, 7, 10, done={self.LAST_NIGHT})
+        assert run.main(["--fallback"]) == run.EXIT_FALLBACK_RAN
+        assert fetched == [TARGET]
+
+    def test_only_the_fallback_looks_back_a_night(self, monkeypatch) -> None:
+        fetched = self._at(monkeypatch, 4, 21, done={self.LAST_NIGHT})
+        assert run.main(["--once-per-day"]) == 0
+        assert fetched == [TARGET]
+
+
+def test_the_on_time_start_matches_both_schedules() -> None:
+    expected = f"{run.ON_TIME_START_UTC.minute} {run.ON_TIME_START_UTC.hour} * * *"
+    dispatch = (REPO / "db" / "ops" / "nightly_dispatch.sql").read_text(encoding="utf-8")
+    workflow = (REPO / ".github" / "workflows" / "ingest.yml").read_text(encoding="utf-8")
+    assert re.search(r"'nightly-ingest-dispatch',\s*'([^']+)'", dispatch).group(1) == expected
+    assert re.search(r'- cron: "([^"]+)"', workflow).group(1) == expected
 
 
 def test_a_failed_check_for_an_earlier_run_lets_the_night_go_ahead(monkeypatch) -> None:

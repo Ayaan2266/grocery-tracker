@@ -17,15 +17,18 @@ dispatch fails with 401 and nights fall back to GitHub's late schedule, so
 replace it with `vault.update_secret` (steps in `db/ops/nightly_dispatch.sql`)
 before then. If it is missed anyway, the fallback says so: the schedule passes
 `--fallback`, which records a night the on-time start missed and then exits 3,
-
-## Integration tests
-
-stays silent. To check a night, the morning after:
+failing the job so GitHub emails you. A fallback that finds the night done
+stays silent. GitHub can be late enough to cross midnight UTC (21 hours on
+2026-12-01), so a fallback that fires before 07:10 UTC checks the night before,
+the one it was for, and leaves today's night to its on-time start. To check a
+night, the morning after:
 
 ```sql
 select status_code, error_msg, created from net._http_response order by created desc limit 5;
 select status, return_message, start_time from cron.job_run_details order by start_time desc limit 5;
 ```
+
+## Integration tests
 
 The write-path tests need a real Postgres and skip silently without one. CI
 provides it; locally:
@@ -33,6 +36,11 @@ provides it; locally:
 ```bash
 docker run --rm -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
 export INGEST_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres
+pytest -q
+```
+
+They run inside a throwaway schema that is dropped afterwards, so the target
+database is left as it was found.
 
 ## Deploying
 
