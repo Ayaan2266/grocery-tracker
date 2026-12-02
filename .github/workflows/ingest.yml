@@ -9,7 +9,8 @@ on:
     # when it has run, this one stops at --once-per-day. Nothing here may depend
     # on when, or whether, a given run happens. When this one finds the night
     # not done, it runs it and then fails (--fallback), so a broken on-time
-    # start gets an email instead of going unnoticed.
+    # start gets an email instead of going unnoticed. Fired after midnight UTC
+    # (21 hours late on 2026-12-01), it checks the night before instead.
     - cron: "10 7 * * *"
     # Weekly database backup, Sundays after the night's run. Only the backup
     # job runs on this one.

@@ -19,7 +19,7 @@ import logging
 import re
 import sys
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
@@ -45,6 +45,11 @@ EXIT_OK = 0
 EXIT_FAILURE = 1
 EXIT_ACCESS_DENIED = 2
 EXIT_FALLBACK_RAN = 3
+
+# When Supabase starts the night on time: '10 7 * * *' in db/ops/nightly_dispatch.sql,
+# and the same cron in .github/workflows/ingest.yml asks GitHub for its fallback.
+# test_run.py holds all three to the same time.
+ON_TIME_START_UTC = time(7, 10)
 
 
 @dataclass(frozen=True)
@@ -323,6 +328,20 @@ def already_ran(database_url: str, stores: list[StoreTarget], observed_on: date)
     return len(done) == len(set(ids))
 
 
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def is_last_nights_fallback(now: datetime) -> bool:
+    """True when a --fallback run fired after midnight UTC but before the on-time start.
+
+    GitHub fires its schedule hours late: 9 to 13 hours most nights, 21 on
+    2026-12-01. A fallback that late has crossed into the next UTC day before that
+    day's on-time start, so it belongs to the night before, not to today.
+    """
+    return now.time() < ON_TIME_START_UTC
+
+
 def positive_int(raw: str) -> int:
     value = int(raw)
     if value <= 0:
@@ -415,6 +434,21 @@ def main(argv: list[str] | None = None) -> int:
         once = args.once_per_day or args.fallback
         if once and already_ran(settings.database_url, stores, observed_on):
             log.info("every store already has a run for %s; nothing to do", observed_on)
+            return EXIT_OK
+        # Today's night is not done, but tonight's on-time start may not have
+        # happened yet. Running it now would collect it hours early and raise a
+        # false alarm, so a late fallback only checks on the night it was for.
+        last_night = observed_on - timedelta(days=1)
+        if (
+            args.fallback
+            and is_last_nights_fallback(utc_now())
+            and already_ran(settings.database_url, stores, last_night)
+        ):
+            log.info(
+                "this fallback fired after midnight UTC, before tonight's on-time start; "
+                "every store already has a run for %s, the night it was for; nothing to do",
+                last_night,
+            )
             return EXIT_OK
 
     outcomes: list[StoreOutcome] = []
