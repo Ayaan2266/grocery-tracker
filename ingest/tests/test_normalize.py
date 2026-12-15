@@ -82,6 +82,16 @@ class TestNormalizeEntry:
         assert row.was_price_cents == 644
         assert row.on_sale is True
 
+    def test_a_was_price_not_above_the_price_is_no_sale(self) -> None:
+        for was in (4.99, 3.99):
+            row = parse(prices={"price": {"value": 4.99}, "wasPrice": {"value": was}})
+            assert row is not None
+            assert row.was_price_cents is None
+            assert row.on_sale is False
+
+    def test_a_zero_shelf_price_is_no_usable_price(self) -> None:
+        assert parse(prices={"price": {"value": 0}}) is None
+
     def test_out_of_stock_is_recorded_not_dropped(self) -> None:
         row = parse(stockStatus="OUT_OF_STOCK")
         assert row is not None

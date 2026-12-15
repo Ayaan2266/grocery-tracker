@@ -20,7 +20,8 @@ before then. If it is missed anyway, the fallback says so: the schedule passes
 failing the job so GitHub emails you. A fallback that finds the night done
 stays silent. GitHub can be late enough to cross midnight UTC (21 hours on
 2026-12-01), so a fallback that fires before 07:10 UTC checks the night before,
-the one it was for, and leaves today's night to its on-time start. To check a
+the one it was for, records it under that night's date if it was missed, and
+leaves today's night to its on-time start. To check a
 night, the morning after:
 
 ```sql

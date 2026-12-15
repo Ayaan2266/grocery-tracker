@@ -431,24 +431,21 @@ def main(argv: list[str] | None = None) -> int:
             log.error("preflight failed, no API requests made -- fix this first:\n  %s", problem)
             return EXIT_FAILURE
         log.info("preflight ok: database reachable, %d store(s) resolved", len(stores))
+        if args.fallback and is_last_nights_fallback(utc_now()):
+            # Fired so late it crossed midnight UTC, before tonight's on-time
+            # start. It is last night's fallback: it checks that night and, if
+            # it was missed, records it under that night's date. Recording it as
+            # today would let tonight's on-time start skip, so last night would
+            # never be recorded and tonight's would be collected hours early.
+            observed_on -= timedelta(days=1)
+            log.info(
+                "this fallback fired after midnight UTC, before tonight's on-time start; "
+                "it is for %s",
+                observed_on,
+            )
         once = args.once_per_day or args.fallback
         if once and already_ran(settings.database_url, stores, observed_on):
             log.info("every store already has a run for %s; nothing to do", observed_on)
-            return EXIT_OK
-        # Today's night is not done, but tonight's on-time start may not have
-        # happened yet. Running it now would collect it hours early and raise a
-        # false alarm, so a late fallback only checks on the night it was for.
-        last_night = observed_on - timedelta(days=1)
-        if (
-            args.fallback
-            and is_last_nights_fallback(utc_now())
-            and already_ran(settings.database_url, stores, last_night)
-        ):
-            log.info(
-                "this fallback fired after midnight UTC, before tonight's on-time start; "
-                "every store already has a run for %s, the night it was for; nothing to do",
-                last_night,
-            )
             return EXIT_OK
 
     outcomes: list[StoreOutcome] = []
