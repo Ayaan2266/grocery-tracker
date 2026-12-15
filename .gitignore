@@ -1,7 +1,6 @@
-# Secrets
-.env
-.env.local
-.env.*.local
+# Secrets: every .env file but the committed template
+.env*
+!.env.example
 *.pem
 
 # Python
