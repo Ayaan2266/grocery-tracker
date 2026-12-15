@@ -87,3 +87,11 @@ test("store totals rank stores with the whole list first, cheapest first", () =>
   const ranked = rankTotals([total(1, 900), total(2, 400, 1), total(3, 700), total(4, 700), total(5, 500, 0, 1)]);
   assert.deepEqual(ranked.map((t) => t.storeId), [3, 4, 1, 2, 5]);
 });
+
+test("among incomplete stores, the one lacking fewer items ranks first", () => {
+  const total = (storeId: number, cents: number, missing: number) =>
+    ({ storeId, total: cents, carried: 5 - missing, missing, outOfStock: 0 });
+  // Store 1 carries one item of five, store 2 carries four.
+  const ranked = rankTotals([total(1, 300, 4), total(2, 4000, 1)]);
+  assert.deepEqual(ranked.map((t) => t.storeId), [2, 1]);
+});

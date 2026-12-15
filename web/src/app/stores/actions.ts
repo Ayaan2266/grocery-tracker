@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh as refreshPage } from "next/cache";
 import { cookies } from "next/headers";
 
 import { lookupFsa } from "@/lib/geocode";
@@ -9,9 +9,13 @@ import { COOKIE_OPTIONS } from "@/lib/site";
 import { NEAR_COOKIE, STORE_SCOPE_COOKIE } from "@/lib/store-scope";
 
 
-/** Results, comparisons and basket totals all depend on the stores shown. */
+/**
+ * Results, comparisons and basket totals all depend on the stores shown, so
+ * the page re-renders. Not revalidatePath: the cached data is the same for
+ * everyone, and expiring it for one visitor's choice expires it for all.
+ */
 function refresh(): void {
-  revalidatePath("/", "layout");
+  refreshPage();
 }
 
 /**

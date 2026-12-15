@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "@/components/link";
 import { ArrowDown, ArrowRight, ChartNoAxesCombined, ShoppingBasket, Tag } from "lucide-react";
@@ -59,6 +60,13 @@ async function rowHistories(rows: LatestPrice[]): Promise<Map<number, RowHistory
 /** Longer than any product name worth typing; the search box stops there too. */
 const MAX_QUERY_LENGTH = 100;
 
+/**
+ * A search needs a word of three letters or digits. Anything shorter matches
+ * most of the catalogue and is too short for the name index (pg_trgm works in
+ * threes), so it scans every product, close to the database's time limit.
+ */
+const SEARCHABLE = /[\p{L}\p{N}]{3}/u;
+
 const staples = [
   { label: "Milk", term: "milk" },
   { label: "Cheddar", term: "cheddar" },
@@ -69,6 +77,14 @@ type SearchParams = { q?: string | string[]; sort?: string | string[]; n?: strin
 
 function first(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? "";
+}
+
+/**
+ * Results pages come in endless variants (?q, &sort, &n) under the home page's
+ * title. Crawlers may follow their links to products but index none of them.
+ */
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
+  return first((await searchParams).q).trim() ? { robots: { index: false, follow: true } } : {};
 }
 
 function searchHref(query: string, sort: SortOrder, count = PAGE_SIZE): string {
@@ -102,6 +118,7 @@ function SortToggle({ query, sort }: { query: string; sort: SortOrder }) {
 export default async function Home({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
   const query = first(params.q).trim().slice(0, MAX_QUERY_LENGTH);
+  const tooShort = query !== "" && !SEARCHABLE.test(query);
   const sort: SortOrder = first(params.sort) === "value" ? "value" : "price";
   const requested = Number.parseInt(first(params.n), 10);
   const count = Number.isFinite(requested)
@@ -113,7 +130,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
   const pending = Promise.all([getCoverageCached(), readBasket()]);
   const scoped = await loadScopedStores();
   const [results, [coverage, basket]] = await Promise.all([
-    searchProducts(query, { sort, limit: count, storeIds: scoped.storeIds }),
+    searchProducts(tooShort ? "" : query, { sort, limit: count, storeIds: scoped.storeIds }),
     pending,
   ]);
   const storeList = scoped.stores;
@@ -219,8 +236,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
                     </ul>
                   ) : (
                     <div className="empty-state">
-                      <p>No products found for “{query}”.</p>
-                      <p>Try a simpler search, such as <Link href="/?q=milk#prices">milk</Link> or <Link href="/?q=banana#prices">banana</Link>.</p>
+                      {tooShort ? (
+                        <p>Search for a word of at least three letters, such as <Link href="/?q=milk#prices">milk</Link> or <Link href="/?q=egg#prices">egg</Link>.</p>
+                      ) : (
+                        <>
+                          <p>No products found for “{query}”.</p>
+                          <p>Try a simpler search, such as <Link href="/?q=milk#prices">milk</Link> or <Link href="/?q=banana#prices">banana</Link>.</p>
+                        </>
+                      )}
                     </div>
                   )}
                   {hasMore && (

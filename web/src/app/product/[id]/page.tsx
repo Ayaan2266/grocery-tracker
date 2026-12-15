@@ -58,6 +58,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${product.raw_name} price history | Loonie`,
     description,
+    // Results link here with ?q= to keep the search; all of those are this page.
+    alternates: { canonical: `/product/${product.product_id}` },
     openGraph: { ...BASE_OPEN_GRAPH, title: `${name} · price history`, description },
   };
 }

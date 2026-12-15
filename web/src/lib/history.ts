@@ -79,7 +79,10 @@ export function summarize(spans: Span[], current: number): Verdict | null {
 
   if (daysTracked < 2) return { kind: "new", ...base };
   if (lowest === highest) return { kind: "steady", ...base };
-  if (current <= lowest) return { kind: "lowest", ...base };
+  // Only a price under the usual one is a low. A price that has held for
+  // weeks is "typical" even when it is also the lowest seen, so a one-day
+  // spike cannot make the normal price read as a deal.
+  if (current <= lowest && current < typical) return { kind: "lowest", ...base };
   if (current < typical) return { kind: "below", ...base };
   if (current > typical) return { kind: "above", ...base };
   return { kind: "typical", ...base };

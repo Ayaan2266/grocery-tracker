@@ -53,7 +53,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .gold-stop { color: var(--yellow); }
 .hero-description { margin: 14px 0 30px; color: var(--yellow); font-size: clamp(21px, 2.5vw, 34px); font-weight: 800; letter-spacing: -.035em; line-height: 1.2; animation: rise .62s .1s ease both; }
 .search-form { display: flex; align-items: center; gap: 18px; width: min(100%, 990px); min-height: 76px; margin: 0 auto; padding: 7px 7px 7px 27px; border: 2px solid var(--white); border-radius: 999px; background: var(--white); box-shadow: 0 13px 35px rgba(1,32,94,.16); animation: rise .62s .15s ease both; transition: box-shadow .2s ease; }
-.search-form:focus-within { box-shadow: 0 0 0 5px rgba(255,233,117,.45), 0 13px 35px rgba(1,32,94,.16); }
+.search-form:focus-within { outline: 3px solid var(--coral); outline-offset: 4px; box-shadow: 0 0 0 5px rgba(255,233,117,.45), 0 13px 35px rgba(1,32,94,.16); }
 .search-form > svg { flex: none; color: var(--navy); }
 .search-form input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--navy); font-size: 20px; }
 .search-form input::placeholder { color: #65728c; opacity: 1; }

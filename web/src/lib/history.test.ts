@@ -72,6 +72,18 @@ test("today's price is placed against the history", () => {
   assert.equal(summarize(spans, 500)?.kind, "typical");
 });
 
+test("the usual price is typical, not the lowest, even when nothing was cheaper", () => {
+  // $1.25 for 62 days, one day at $2.17: today's $1.25 is the normal price.
+  const spans = [
+    span("2026-10-01", "2026-10-31", 125),
+    span("2026-11-01", "2026-11-01", 217),
+    span("2026-11-02", "2026-12-02", 125),
+  ];
+  const verdict = summarize(spans, 125);
+  assert.equal(verdict?.kind, "typical");
+  assert.equal(badgeFor(spans, 125), null);
+});
+
 test("the graph has a point at each span edge, one line per series", () => {
   const points = chartPoints([
     { key: "a", spans: [span("2026-09-21", "2026-09-23", 500), span("2026-09-24", "2026-09-24", 450)] },
