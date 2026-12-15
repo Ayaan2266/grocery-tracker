@@ -31,3 +31,19 @@ export function formatDay(iso: string): string {
     timeZone: "UTC",
   });
 }
+
+/**
+ * Map.groupBy, for code that also runs in the browser: Safari has it only from
+ * 17.4 and Chrome from 117, Next supports older ones (Safari 16.4) and does not
+ * polyfill it there. Groups keep the order items arrive in.
+ */
+export function groupBy<T, K>(items: Iterable<T>, key: (item: T) => K): Map<K, T[]> {
+  const groups = new Map<K, T[]>();
+  for (const item of items) {
+    const k = key(item);
+    const group = groups.get(k);
+    if (group) group.push(item);
+    else groups.set(k, [item]);
+  }
+  return groups;
+}

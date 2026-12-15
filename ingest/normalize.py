@@ -362,13 +362,16 @@ def implied_regular_cents(row: NormalizedPrice, dollars_per_one: Decimal) -> int
     return regular
 
 
-def _was_price_cents(was_price: Price | float | None) -> int | None:
-    """wasPrice arrives as an object with .value; a bare number is tolerated."""
+def _was_price_cents(was_price: Price | float | None, price_cents: int) -> int | None:
+    """wasPrice arrives as an object with .value; a bare number is tolerated.
+
+    A "was" price that is not above today's price is no sale, whatever the
+    sticker says, so it is dropped rather than shown as a saving.
+    """
     if was_price is None:
         return None
-    if isinstance(was_price, Price):
-        return dollars_to_cents(was_price.value)
-    return dollars_to_cents(was_price)
+    cents = dollars_to_cents(was_price.value if isinstance(was_price, Price) else was_price)
+    return cents if cents is not None and cents > price_cents else None
 
 
 # Which of a photo's sizes to keep, best first. 400 px is enough for the
@@ -404,7 +407,9 @@ def normalize_entry(entry: Product) -> NormalizedPrice | None:
         return None
 
     price_cents = dollars_to_cents(entry.prices.price.value)
-    if price_cents is None or price_cents < 0:
+    # $0.00 is not a shelf price anyone pays: stored, it would be every
+    # basket's cheapest item and a -100% drop on the changes page.
+    if price_cents is None or price_cents <= 0:
         return None
 
     # size_value and size_unit are product identity fields that match.py will
@@ -431,7 +436,7 @@ def normalize_entry(entry: Product) -> NormalizedPrice | None:
         size_value=size_value,
         size_unit=size_unit,
         price_cents=price_cents,
-        was_price_cents=_was_price_cents(entry.prices.was_price),
+        was_price_cents=_was_price_cents(entry.prices.was_price, price_cents),
         unit_price_cents=unit_price.cents if unit_price else None,
         comparison_unit=unit_price.unit if unit_price else None,
         comparison_quantity=unit_price.quantity if unit_price else None,

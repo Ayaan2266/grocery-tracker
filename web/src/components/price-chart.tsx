@@ -33,7 +33,7 @@ import {
   type Span,
 } from "@/lib/history";
 import { markDot, storeMark } from "@/lib/stores";
-import { formatCents, formatDay } from "@/lib/utils";
+import { formatCents, formatDay, groupBy } from "@/lib/utils";
 
 export type ChartSeries = {
   key: string;
@@ -347,7 +347,7 @@ function StorePicker({
   const full = visible.length >= CHART_MAX_LINES;
   const toggle = (key: string) =>
     onChange(shown.includes(key) ? shown.filter((k) => k !== key) : series.filter((s) => s.key === key || shown.includes(s.key)).map((s) => s.key));
-  const groups = [...Map.groupBy(series, (s) => s.group).values()];
+  const groups = [...groupBy(series, (s) => s.group).values()];
 
   return (
     <div className="store-picker" ref={wrapRef}>
@@ -477,7 +477,7 @@ export function PriceChart({
               key={tab.label}
               type="button"
               aria-pressed={tab.label === active}
-              aria-label={tab.name}
+              aria-label={`${tab.label}, ${tab.name}`}
               onClick={() => setRange(tab.label)}
             >
               {tab.label}
@@ -623,7 +623,13 @@ export function PriceChart({
         aria-label={`Price history from ${shortDate(firstDay)} to ${shortDate(lastDay)}`}
       >
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={points} margin={{ top: 22, right: rightMargin, bottom: 4, left: 4 }}>
+          <ComposedChart
+            data={points}
+            margin={{ top: 22, right: rightMargin, bottom: 4, left: 4 }}
+            // The wrapper is role="img" with its own label; Recharts' keyboard
+            // layer would add an empty tab stop inside it.
+            accessibilityLayer={false}
+          >
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={primary?.color ?? "#0b49bd"} stopOpacity={0.2} />

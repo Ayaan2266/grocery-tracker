@@ -5,9 +5,11 @@ on:
     branches: [main]
   pull_request:
 
+# A newer push to a pull request replaces its run. On main every merge gets a
+# finished run: Vercel deploys each one, so each one is checked.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Checking out and testing reads the repository and writes nothing to it, so
 # the job token can do no more than that, whatever the repository default is.
@@ -18,6 +20,7 @@ jobs:
   python:
     name: ruff + pytest
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     # The write path is the one place mocks cannot tell you whether the SQL is
     # valid or whether ON CONFLICT DO NOTHING really leaves a historical price
@@ -26,19 +29,22 @@ jobs:
     # database.
     services:
       postgres:
-        image: postgres:16
+        # The same major version as the Supabase server (see ingest.yml).
+        image: postgres:17
         env:
           POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U postgres"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v7
         with:
@@ -62,11 +68,14 @@ jobs:
   web:
     name: next build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:

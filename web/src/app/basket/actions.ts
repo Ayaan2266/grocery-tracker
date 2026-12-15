@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 
 import {
@@ -20,8 +20,10 @@ async function update(change: (basket: Basket) => void): Promise<void> {
   const basket = parseBasket(store.get(BASKET_COOKIE)?.value);
   change(basket);
   store.set(BASKET_COOKIE, serializeBasket(basket), COOKIE_OPTIONS);
-  // Every page shows the basket count in its header.
-  revalidatePath("/", "layout");
+  // Every page shows the basket count in its header, so re-render this one.
+  // refresh(), not revalidatePath: that would also expire the shared data
+  // cache (lib/cached-queries.ts) for every visitor, on every click.
+  refresh();
 }
 
 export async function addToBasket(form: FormData): Promise<void> {

@@ -15,10 +15,9 @@ import {
   getProducts,
   getSameItemCandidates,
   getSimilarCandidates,
-  type LatestPrice,
 } from "@/lib/queries";
 import { loadScopedStores } from "@/lib/store-scope";
-import { BANNER_SHORT, inScope, storeArea, storeName } from "@/lib/stores";
+import { BANNER_SHORT, storeArea, storeName } from "@/lib/stores";
 import { formatCents, formatUnitPrice } from "@/lib/utils";
 
 // One browser's cookie, so there is nothing here for a search engine.
@@ -230,10 +229,9 @@ function EmptyBasket() {
 }
 
 export default async function BasketPage() {
-  const [basket, scoped] = await Promise.all([readBasket(), loadScopedStores()]);
-  const shown = (listing: LatestPrice) => inScope(scoped.storeIds, listing.store_id);
+  const basket = await readBasket();
   const ids = [...basket.keys()];
-  const products = await getProducts(ids);
+  const [scoped, products] = await Promise.all([loadScopedStores(), getProducts(ids)]);
   const items = (products.data ?? []).filter((p) => basket.has(p.product_id));
   const [listings, similarCandidates] = await Promise.all([
     getSameItemCandidates(items),
@@ -245,9 +243,15 @@ export default async function BasketPage() {
   const foundIds = new Set(items.map((product) => product.product_id));
   const unavailableIds = ids.filter((id) => !foundIds.has(id));
 
-  // Every store in scope that any item is listed at, in a stable order.
+  const lines = buildBasketLines(
+    basket, items, listings.data ?? [], similarCandidates.data ?? [], scoped.storeIds,
+  );
+
+  // Every store in scope that carries any item in the list, in a stable order.
+  // Built from the matched listings, not every candidate: a store whose only
+  // candidate is a different product would show a column of "Not listed".
   const stores = new Map<number, Store>();
-  for (const listing of [...items, ...(listings.data ?? [])].filter(shown)) {
+  for (const listing of lines.flatMap((line) => [...line.byStore.values(), ...line.outOfStock.values()])) {
     stores.set(listing.store_id, {
       id: listing.store_id,
       slug: listing.banner_slug,
@@ -262,9 +266,6 @@ export default async function BasketPage() {
   // Up to five stores fit on one row; more split into two even rows (7 is 4 + 3).
   const columns = Math.max(1, storeList.length <= 5 ? storeList.length : Math.ceil(storeList.length / 2));
 
-  const lines = buildBasketLines(
-    basket, items, listings.data ?? [], similarCandidates.data ?? [], scoped.storeIds,
-  );
   const summary = summarizeBasket(lines, storeList.map((store) => store.id), unavailableIds.length);
   const totals: StoreTotal[] = summary.totals.map((total) => ({
     ...total,

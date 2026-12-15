@@ -7,7 +7,7 @@ import { ChevronDown } from "lucide-react";
 import type { SameItem } from "@/lib/matching";
 import type { LatestPrice } from "@/lib/queries";
 import { BANNER_COLORS, BANNER_SHORT, markDot, shortStoreNames, storeArea } from "@/lib/stores";
-import { formatCents, formatUnitPrice } from "@/lib/utils";
+import { formatCents, formatUnitPrice, groupBy } from "@/lib/utils";
 
 /** A group longer than this shows its first few and folds the rest behind a button. */
 const GROUP_FOLD_AFTER = 4;
@@ -45,7 +45,7 @@ export function StoreComparison({
   const first = (a: LatestPrice, b: LatestPrice) =>
     Number(b.product_id === currentId) - Number(a.product_id === currentId) || name(a).localeCompare(name(b));
 
-  const priced = [...Map.groupBy(buyable, (l) => l.price_cents).entries()]
+  const priced = [...groupBy(buyable, (l) => l.price_cents).entries()]
     .sort(([a], [b]) => a - b)
     .map(([price, rows]) => ({ key: `p${price}`, price: price as number | null, rows: rows.sort(first) }));
   const groups = out.length ? [...priced, { key: "out", price: null, rows: out.sort(first) }] : priced;

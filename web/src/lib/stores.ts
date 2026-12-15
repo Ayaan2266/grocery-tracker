@@ -1,4 +1,5 @@
 import { distanceKm, type NearMe } from "./postal.ts";
+import { groupBy } from "./utils.ts";
 
 /** Display names and graph colours for each banner, keyed by banner_slug. */
 export const BANNER_LABELS: Record<string, string> = {
@@ -210,7 +211,7 @@ export function markDot(
  * named in text everywhere it appears.
  */
 export function storeMarks(stores: Located[]): Map<number, number> {
-  const byBanner = Map.groupBy(stores, (store) => store.banner_slug);
+  const byBanner = groupBy(stores, (store) => store.banner_slug);
   const marks = new Map<number, number>();
   for (const group of byBanner.values()) {
     group

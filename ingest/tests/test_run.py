@@ -264,6 +264,21 @@ class TestAFallbackThatFiresAfterMidnight:
         assert run.main(["--fallback"]) == run.EXIT_FALLBACK_RAN
         assert fetched == [TARGET]
 
+    def test_a_missed_night_is_recorded_under_its_own_date(self, monkeypatch) -> None:
+        self._at(monkeypatch, 4, 21, done=set())
+        days = []
+        monkeypatch.setattr(
+            run,
+            "ingest_store",
+            lambda client, target, terms, canaries, day: (
+                days.append(day) or run.StoreOutcome(target, rows=[object()])
+            ),
+        )
+        monkeypatch.setattr(run, "_write", lambda url, outcomes, day: days.append(day))
+        assert run.main(["--fallback"]) == run.EXIT_FALLBACK_RAN
+        # Fetched and written as last night, so tonight's on-time start still runs.
+        assert days == [self.LAST_NIGHT, self.LAST_NIGHT]
+
     def test_after_the_on_time_start_a_missing_night_is_a_real_miss(self, monkeypatch) -> None:
         fetched = self._at(monkeypatch, 7, 10, done={self.LAST_NIGHT})
         assert run.main(["--fallback"]) == run.EXIT_FALLBACK_RAN

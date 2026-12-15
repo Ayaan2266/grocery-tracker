@@ -24,10 +24,13 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 
-  # pyproject.toml. The ingest dependencies are lower bounds, so these raise
-  # the floor to what CI has just tested.
+  # pyproject.toml. The ingest dependencies are ranges, so these raise the
+  # floor to what CI has just tested. "increase" is what makes them do that:
+  # the default only widens a range, and a range that already admits the new
+  # version is left alone, so no pull request was ever opened.
   - package-ecosystem: pip
     directory: /
+    versioning-strategy: increase
     schedule:
       interval: weekly
       day: monday
