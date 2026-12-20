@@ -4,10 +4,10 @@ import { Fragment, useState } from "react";
 import Link from "@/components/link";
 import { ChevronDown } from "lucide-react";
 
-import type { SameItem } from "@/lib/matching";
+import { recentlySeen, type SameItem } from "@/lib/matching";
 import type { LatestPrice } from "@/lib/queries";
 import { BANNER_COLORS, BANNER_SHORT, markDot, shortStoreNames, storeArea } from "@/lib/stores";
-import { formatCents, formatUnitPrice, groupBy } from "@/lib/utils";
+import { formatCents, formatDay, formatUnitPrice, groupBy } from "@/lib/utils";
 
 /** A group longer than this shows its first few and folds the rest behind a button. */
 const GROUP_FOLD_AFTER = 4;
@@ -37,8 +37,12 @@ export function StoreComparison({
   const current = listings.find((l) => l.product_id === currentId) ?? null;
   const name = shortStoreNames(listings);
 
-  const buyable = listings.filter((l) => l.in_stock);
-  const out = listings.filter((l) => !l.in_stock);
+  // A listing its store has not shown lately has only a last known
+  // price: shown, last, but never the cheapest or part of a saving.
+  const seen = listings.filter(recentlySeen);
+  const notSeen = listings.filter((l) => !recentlySeen(l));
+  const buyable = seen.filter((l) => l.in_stock);
+  const out = seen.filter((l) => !l.in_stock);
   const cheapest = buyable.length ? Math.min(...buyable.map((l) => l.price_cents)) : null;
   const priciest = buyable.length ? Math.max(...buyable.map((l) => l.price_cents)) : null;
   // The page's own listing leads its group, so it is never folded away.
@@ -47,14 +51,19 @@ export function StoreComparison({
 
   const priced = [...groupBy(buyable, (l) => l.price_cents).entries()]
     .sort(([a], [b]) => a - b)
-    .map(([price, rows]) => ({ key: `p${price}`, price: price as number | null, rows: rows.sort(first) }));
-  const groups = out.length ? [...priced, { key: "out", price: null, rows: out.sort(first) }] : priced;
+    .map(([price, rows]) => ({ key: `p${price}`, price: price as number | null, label: formatCents(price), rows: rows.sort(first) }));
+  const groups = [
+    ...priced,
+    ...(out.length ? [{ key: "out", price: null, label: "Out of stock", rows: out.sort(first) }] : []),
+    ...(notSeen.length ? [{ key: "not-seen", price: null, label: "Not seen lately", rows: notSeen.sort(first) }] : []),
+  ];
 
   let pill: string | null = null;
   if (cheapest !== null && priciest !== null && priciest > cheapest) {
-    if (current?.in_stock && current.price_cents === cheapest) {
+    const currentBuyable = current !== null && current.in_stock && recentlySeen(current);
+    if (currentBuyable && current.price_cents === cheapest) {
       pill = `Cheapest here · save up to ${formatCents(priciest - cheapest)}`;
-    } else if (current?.in_stock) {
+    } else if (currentBuyable) {
       const best = buyable.filter((l) => l.price_cents === cheapest).sort(first)[0];
       pill = `${formatCents(current.price_cents - cheapest)} less at ${name(best)}`;
     } else {
@@ -64,6 +73,7 @@ export function StoreComparison({
 
   const versus = (listing: LatestPrice) => {
     if (!current || listing.product_id === currentId) return { text: "—", tone: "" };
+    if (!recentlySeen(listing) || !recentlySeen(current)) return { text: "—", tone: "" };
     const gap = listing.price_cents - current.price_cents;
     if (gap === 0) return { text: "Same price", tone: "" };
     const percent = Math.round((Math.abs(gap) / current.price_cents) * 100);
@@ -101,11 +111,7 @@ export function StoreComparison({
                 <Fragment key={group.key}>
                   <tr className="compare-group">
                     <th scope="colgroup" colSpan={current ? 4 : 3}>
-                      {group.price === null ? (
-                        <span className="compare-group-price">Out of stock</span>
-                      ) : (
-                        <span className="compare-group-price">{formatCents(group.price)}</span>
-                      )}
+                      <span className="compare-group-price">{group.label}</span>
                       <span className="compare-group-count">
                         {group.price === null ? "" : "at "}
                         {group.rows.length} store{group.rows.length === 1 ? "" : "s"}
@@ -133,7 +139,11 @@ export function StoreComparison({
                             {area && <span className="store-area">{area}</span>}
                             {isCurrent && <small className="this-badge">This listing</small>}
                             {otherCode.has(listing.product_id) && <small>Another product code</small>}
-                            {!listing.in_stock && <small className="stock-badge">Out of stock</small>}
+                            {!recentlySeen(listing) ? (
+                              <small className="stock-badge">Last seen {formatDay(listing.observed_on)}</small>
+                            ) : (
+                              !listing.in_stock && <small className="stock-badge">Out of stock</small>
+                            )}
                           </span>
                         </td>
                         <td className="col-num compare-price">

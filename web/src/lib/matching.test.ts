@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ambiguousIdentityKeys, sameItemListings, similarListings, type Listing } from "./matching.ts";
+import { ambiguousIdentityKeys, recentlySeen, sameItemListings, similarListings, type Listing } from "./matching.ts";
 
 // Stores as seeded: 1 No Frills, 2 Superstore, 3 Loblaws.
 let nextId = 1;
@@ -111,4 +111,14 @@ test("similar items are other products with the substitute key, by unit price", 
 test("nothing is similar to a listing without a substitute key", () => {
   const here = listing(1, "A_EA");
   assert.deepEqual(similarListings(here, [listing(2, "B_EA")], new Set()), []);
+});
+
+test("a listing its store has not shown lately is never suggested", () => {
+  const key = "2% milk|1|4000ml";
+  const here = listing(1, "A_EA", { substitute_key: key, unit_price_cents: 20 });
+  const gone = listing(2, "B_EA", { substitute_key: key, unit_price_cents: 10, recently_seen: false });
+  const seen = listing(3, "C_EA", { substitute_key: key, unit_price_cents: 15 });
+  assert.deepEqual(similarListings(here, [gone, seen], new Set()).map((l) => l.retailer_sku), ["C_EA"]);
+  assert.equal(recentlySeen(gone), false);
+  assert.equal(recentlySeen({}), true);
 });

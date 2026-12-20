@@ -18,7 +18,7 @@ import {
 } from "@/lib/queries";
 import { loadScopedStores } from "@/lib/store-scope";
 import { BANNER_SHORT, storeArea, storeName } from "@/lib/stores";
-import { formatCents, formatUnitPrice } from "@/lib/utils";
+import { formatCents, formatDay, formatUnitPrice } from "@/lib/utils";
 
 // One browser's cookie, so there is nothing here for a search engine.
 export const metadata: Metadata = { title: "Basket | Loonie", robots: { index: false } };
@@ -168,6 +168,7 @@ function BasketSummary({
 function StoreCell({ line, store }: { line: Line; store: Store }) {
   const listing = line.byStore.get(store.id);
   const unavailable = line.outOfStock.get(store.id);
+  const notSeen = line.notSeen.get(store.id);
   const isCheapest = listing && line.byStore.size > 1 && listing.price_cents === line.cheapest?.price_cents;
   return (
     <li className={isCheapest ? "store-cell is-cheapest" : "store-cell"} title={store.area ?? undefined}>
@@ -184,7 +185,9 @@ function StoreCell({ line, store }: { line: Line; store: Store }) {
           {line.quantity > 1 && <small>{formatCents(listing.price_cents)} each</small>}
         </span>
       ) : (
-        <small className={unavailable ? "stock-label" : undefined}>{unavailable ? "Out of stock" : "Not listed"}</small>
+        <small className={unavailable ? "stock-label" : undefined}>
+          {unavailable ? "Out of stock" : notSeen ? `Last seen ${formatDay(notSeen.observed_on)}` : "Not listed"}
+        </small>
       )}
     </li>
   );
@@ -251,7 +254,8 @@ export default async function BasketPage() {
   // Built from the matched listings, not every candidate: a store whose only
   // candidate is a different product would show a column of "Not listed".
   const stores = new Map<number, Store>();
-  for (const listing of lines.flatMap((line) => [...line.byStore.values(), ...line.outOfStock.values()])) {
+  const listed = (line: Line) => [...line.byStore.values(), ...line.outOfStock.values(), ...line.notSeen.values()];
+  for (const listing of lines.flatMap(listed)) {
     stores.set(listing.store_id, {
       id: listing.store_id,
       slug: listing.banner_slug,

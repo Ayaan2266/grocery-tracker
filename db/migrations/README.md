@@ -52,6 +52,12 @@ night the migration ran. To refill it by hand:
 SELECT refresh_price_changes();
 ```
 
+`0024` adds a `recently_seen` column to `product_latest_price` and sorts
+listings not seen in their store's last three runs after the rest in search.
+It can go in before or after the code that reads it: the site counts a row
+without the column as seen, so until it is applied every listing is priced as
+before.
+
 Removing a store goes the other way: merge the change that takes it out of
 `targets.json` first, then apply the migration that deletes its row, or the
 night stops on a target with no store. `0018` dropped the two stores outside
