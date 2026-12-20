@@ -55,6 +55,12 @@ export type LatestPrice = {
    * without migration 0017, null when the store has none.
    */
   image_url?: string | null;
+  /**
+   * Seen in one of its store's last three nightly runs. False when the store has
+   * stopped showing it, so price_cents is only its last known price; see
+   * lib/matching.ts recentlySeen. Absent on a database without migration 0024.
+   */
+  recently_seen?: boolean;
 };
 
 export type Coverage = {

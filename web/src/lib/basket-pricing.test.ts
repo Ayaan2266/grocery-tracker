@@ -95,3 +95,22 @@ test("among incomplete stores, the one lacking fewer items ranks first", () => {
   const ranked = rankTotals([total(1, 300, 4), total(2, 4000, 1)]);
   assert.deepEqual(ranked.map((t) => t.storeId), [2, 1]);
 });
+
+test("a listing its store has not shown lately is never priced or the cheapest", () => {
+  const milk = listing(1, 1, "milk", 500);
+  const gone = listing(2, 2, "milk", 300, { recently_seen: false });
+  const lines = buildBasketLines(new Map([[1, 1]]), [milk], [milk, gone], [], null);
+  assert.equal(lines[0].byStore.has(2), false);
+  assert.equal(lines[0].notSeen.get(2)?.product_id, 2);
+  assert.equal(lines[0].cheapest?.product_id, 1);
+  const summary = summarizeBasket(lines, [1, 2]);
+  assert.deepEqual(summary.totals.map((t) => [t.total, t.missing]), [[500, 0], [0, 1]]);
+  assert.equal(summary.bestComplete?.storeId, 1);
+});
+
+test("a row without recently_seen, from before migration 0024, counts as seen", () => {
+  const milk = listing(1, 1, "milk", 500);
+  const other = listing(2, 2, "milk", 300);
+  const lines = buildBasketLines(new Map([[1, 1]]), [milk], [milk, other], [], null);
+  assert.equal(lines[0].cheapest?.product_id, 2);
+});

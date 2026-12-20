@@ -5,6 +5,7 @@ import { ProductPhoto } from "@/components/product-photo";
 import { Sparkline } from "@/components/sparkline";
 import { StoreDot } from "@/components/store-scope";
 import type { Badge } from "@/lib/history";
+import { recentlySeen } from "@/lib/matching";
 import type { LatestPrice } from "@/lib/queries";
 import { BANNER_COLORS, bannerLabel, storeArea } from "@/lib/stores";
 import { formatCents, formatDay, formatUnitPrice } from "@/lib/utils";
@@ -65,6 +66,7 @@ export function PriceRow({
   trend?: (number | null)[];
   badge?: Badge | null;
 }) {
+  const seen = recentlySeen(row);
   const estimated = estimatedRegular(row);
   const off = percentOff(row.price_cents, row.was_price_cents ?? estimated);
   const unitPrice = formatUnitPrice(
@@ -86,8 +88,13 @@ export function PriceRow({
           <p>{[row.brand, row.package_size].filter(Boolean).join(" · ") || "Grocery item"}</p>
           <div className="price-row-chips">
             <StoreChip row={row} mark={mark} />
-            {badge && <span className={`status-badge status-${badge.tone}`}>{badge.label}</span>}
-            {!row.in_stock && <span className="status-badge status-bad">Out of stock</span>}
+            {seen && badge && <span className={`status-badge status-${badge.tone}`}>{badge.label}</span>}
+            {!seen ? (
+              // The store stopped showing it: the price is its last known one.
+              <span className="status-badge status-neutral">Last seen {formatDay(row.observed_on)}</span>
+            ) : (
+              !row.in_stock && <span className="status-badge status-bad">Out of stock</span>
+            )}
           </div>
         </div>
       </div>

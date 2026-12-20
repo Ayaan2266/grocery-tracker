@@ -18,7 +18,7 @@ import { readBasket } from "@/lib/basket-server";
 import { parseProductId } from "@/lib/product-id";
 import { summarize, type Verdict } from "@/lib/history";
 import { loadScopedStores } from "@/lib/store-scope";
-import { isWeighedKey, sameItemListings, similarListings } from "@/lib/matching";
+import { isWeighedKey, recentlySeen, sameItemListings, similarListings } from "@/lib/matching";
 import {
   getPriceHistory,
   getProduct,
@@ -118,8 +118,15 @@ function PriceCard({
       )}
       <ul className="price-card-facts">
         {unitPrice && <li>{unitPrice}</li>}
-        <li>{product.in_stock ? "In stock" : <span className="stock-label">Out of stock</span>}</li>
-        <li>Recorded {formatDay(product.observed_on)}</li>
+        {recentlySeen(product) ? (
+          <>
+            <li>{product.in_stock ? "In stock" : <span className="stock-label">Out of stock</span>}</li>
+            <li>Recorded {formatDay(product.observed_on)}</li>
+          </>
+        ) : (
+          // The store stopped showing it, so this is its last known price.
+          <li><span className="stock-label">Last seen {formatDay(product.observed_on)}</span>, not in the store&rsquo;s last three checks</li>
+        )}
       </ul>
       <div className="price-card-actions">
         <BasketButton productId={product.product_id} quantity={quantity} />

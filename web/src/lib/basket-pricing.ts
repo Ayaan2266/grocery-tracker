@@ -1,5 +1,5 @@
 import type { Basket } from "./basket.ts";
-import { isWeighedKey, sameItemListings, similarListings } from "./matching.ts";
+import { isWeighedKey, recentlySeen, sameItemListings, similarListings } from "./matching.ts";
 import type { LatestPrice } from "./queries.ts";
 import { inScope } from "./stores.ts";
 
@@ -8,6 +8,8 @@ export type BasketLine = {
   quantity: number;
   byStore: Map<number, LatestPrice>;
   outOfStock: Map<number, LatestPrice>;
+  /** Not seen in the store's last three runs: a last known price, never counted. */
+  notSeen: Map<number, LatestPrice>;
   cheapest: LatestPrice | null;
   /** Similar items are suggestions, never part of a total. */
   cheaperSimilar: LatestPrice | null;
@@ -30,9 +32,14 @@ export function buildBasketLines(
     const matched = sameItemListings(product, candidates);
     const byStore = new Map<number, LatestPrice>();
     const outOfStock = new Map<number, LatestPrice>();
+    const notSeen = new Map<number, LatestPrice>();
     let cheapest: LatestPrice | null = null;
     for (const { listing } of matched) {
       if (!inScope(storeIds, listing.store_id)) continue;
+      if (!recentlySeen(listing)) {
+        notSeen.set(listing.store_id, listing);
+        continue;
+      }
       (listing.in_stock ? byStore : outOfStock).set(listing.store_id, listing);
       if (listing.in_stock && (cheapest === null || listing.price_cents < cheapest.price_cents)) {
         cheapest = listing;
@@ -54,7 +61,7 @@ export function buildBasketLines(
           new Set(matched.map(({ listing }) => listing.product_id)),
           1,
         );
-    lines.push({ product, quantity, byStore, outOfStock, cheapest, cheaperSimilar: cheaperSimilar ?? null });
+    lines.push({ product, quantity, byStore, outOfStock, notSeen, cheapest, cheaperSimilar: cheaperSimilar ?? null });
   }
   return lines;
 }

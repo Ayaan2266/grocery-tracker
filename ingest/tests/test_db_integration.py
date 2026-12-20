@@ -1680,6 +1680,45 @@ class TestSearch:
             # The best match first, in stock before out of stock; then a kind of milk.
             assert cur.fetchall() == [(599, True), (125, False), (99, True)]
 
+    def test_listings_not_seen_lately_come_after_those_that_were(self, conn) -> None:
+        """A listing the store stopped showing kept its last price as if current (0024)."""
+        store_id = db.resolve_store_id(conn, "nofrills", "3131")
+        gone = replace(make_row(0), raw_name="2% Milk", price_cents=125, in_stock=True)
+        here = replace(make_row(1), raw_name="2% Milk", price_cents=599, in_stock=True)
+        assert db.write_store_observations(conn, store_id, [gone, here], DAY).errors == []
+
+        def seen() -> list[tuple[int, bool]]:
+            with conn.cursor() as cur:
+                cur.execute("SELECT price_cents, recently_seen FROM search_products('milk')")
+                return cur.fetchall()
+
+        # Missing for two of the store's last three runs: still seen lately.
+        for night in (1, 2):
+            day = DAY + timedelta(days=night)
+            assert db.write_store_observations(conn, store_id, [here], day).errors == []
+        assert seen() == [(125, True), (599, True)]
+        # Missing from all three: cheaper, but after the one that was seen.
+        assert (
+            db.write_store_observations(conn, store_id, [here], DAY + timedelta(days=3)).errors
+            == []
+        )
+        assert seen() == [(599, True), (125, False)]
+
+    def test_recently_seen_is_relative_to_each_stores_own_run(self, conn) -> None:
+        """A store whose run failed last night does not turn all its listings stale."""
+        ran = self.stock(conn, "3131", ("2% Milk", 599))
+        db.write_store_observations(
+            conn,
+            ran,
+            [replace(make_row(0), raw_name="2% Milk", price_cents=599, in_stock=True)],
+            DAY + timedelta(days=1),
+        )
+        missed = self.stock(conn, "1032", ("2% Milk", 655))
+        with conn.cursor() as cur:
+            cur.execute("SET LOCAL ROLE anon")
+            cur.execute("SELECT store_id, recently_seen FROM product_latest_price ORDER BY 1")
+            assert cur.fetchall() == sorted([(ran, True), (missed, True)])
+
     def test_singular_and_plural_find_each_other(self, conn) -> None:
         self.stock(conn, "3131", ("Banana Chips", 249), ("Bananas, Bunch", 169), ("Berries", 499))
         assert self.search(conn, "banana") == ["Bananas, Bunch", "Banana Chips"]

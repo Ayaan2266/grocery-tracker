@@ -43,7 +43,18 @@ export type Listing = {
   in_stock: boolean;
   identity_key?: string | null;
   substitute_key?: string | null;
+  recently_seen?: boolean;
 };
+
+/**
+ * Whether the store still shows this listing: it was in one of the store's
+ * last three nightly runs (db/migrations/0024). One that is not keeps only its last known
+ * price, which is no basis for a total, a "cheapest" or a suggestion. A row
+ * from a database without the column counts as seen.
+ */
+export function recentlySeen(listing: { recently_seen?: boolean }): boolean {
+  return listing.recently_seen !== false;
+}
 
 /** Identity keys that more than one product code holds at the same store. */
 export function ambiguousIdentityKeys(listings: Listing[]): Set<string> {
@@ -111,6 +122,7 @@ export function similarListings<T extends Listing>(
       (listing) =>
         listing.substitute_key === product.substitute_key &&
         listing.in_stock &&
+        recentlySeen(listing) &&
         !sameItem.has(listing.product_id) &&
         listing.retailer_sku !== product.retailer_sku,
     )
