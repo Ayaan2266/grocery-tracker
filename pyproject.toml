@@ -7,7 +7,7 @@ requires-python = ">=3.12"
 # fresh every run, so a breaking release must not reach it untested. Dependabot
 # raises the floors weekly (.github/dependabot.yml); a major is a planned bump.
 dependencies = [
-    "httpx>=0.27,<1",
+    "httpx>=0.29.0,<1",
     "pydantic>=2.14.4,<3",
     "psycopg[binary]>=3.3.10,<4",
     "python-dotenv>=1.2.4,<2",
