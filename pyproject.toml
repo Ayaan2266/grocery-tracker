@@ -15,7 +15,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # ruff is pinned: a new release can restyle code, and CI checks the format.
-dev = ["pytest>=9.2.0,<10", "ruff==0.17.8", "respx>=0.21,<1"]
+dev = ["pytest>=9.2.0,<10", "ruff==0.17.8", "respx>=0.23.1,<1"]
 
 [build-system]
 requires = ["setuptools>=84.2.1"]
